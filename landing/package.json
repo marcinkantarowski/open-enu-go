@@ -11,10 +11,10 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
-    "@nuxt/content": "^3.16.2",
+    "@nuxt/content": "^3.17.0",
     "@open-enu/ui-kit": "*",
     "better-sqlite3": "^12.11.1",
-    "nuxt": "^4.6.2",
+    "nuxt": "^4.7.0",
     "vue": "^3.5.44",
     "vue-router": "^5.4.0"
   }
