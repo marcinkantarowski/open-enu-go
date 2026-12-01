@@ -107,7 +107,7 @@ services:
   #  Redis - the tenant-scoped cache. Jobs and events live in Postgres (River).
   # ───────────────────────────────────────────────────────────────────────────
   redis:
-    image: redis:8.10-alpine
+    image: redis:8.12-alpine
     container_name: ${STACK:-open-enu-go}-redis
     restart: unless-stopped
     command: >

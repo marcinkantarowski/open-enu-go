@@ -123,7 +123,7 @@ services:
   redis:
     # Pinned to a minor in production, as in open-enu: a release's `build --pull`
     # must not move the cache server to a new minor nobody chose.
-    image: redis:8.10-alpine
+    image: redis:8.12-alpine
     container_name: ${STACK:-open-enu-go-prod}-redis
     <<: [*restart, *logging]
     command: >
