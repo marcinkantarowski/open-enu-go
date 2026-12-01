@@ -325,7 +325,7 @@ services:
   #  Mailpit - catches every outbound mail in dev. Nothing leaves the machine.
   # ───────────────────────────────────────────────────────────────────────────
   mailpit:
-    image: axllent/mailpit:v1.32.0
+    image: axllent/mailpit:v1.34.0
     container_name: ${STACK:-open-enu-go}-mailpit
     restart: unless-stopped
     environment:
