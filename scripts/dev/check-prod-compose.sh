@@ -60,7 +60,7 @@ CONFIG="$(docker compose --project-directory "$ROOT" --env-file "$ROOT/.env" "${
 # The Postgres init scripts are mounted on purpose; the application tree is
 # not. A bind mount over the binary's tree means the image is no longer what
 # runs.
-if grep -E '^\s+source: .*/(backend|frontend|manager|landing|ui-kit)' <<<"$CONFIG" | grep -q .; then
+if grep -qE '^\s+source: .*/(backend|frontend|manager|landing|ui-kit)' <<<"$CONFIG"; then
   bad "the production stack bind-mounts application source" \
       "images are immutable in production - that is what makes a rollback a tag change" \
       "$(grep -E '^\s+source: .*/(backend|frontend|manager|landing|ui-kit)' <<<"$CONFIG" | head -3)"
@@ -97,7 +97,7 @@ if [ -n "$unpinned" ]; then
   bad "an image is not pinned to a tag" \
       "\`latest\` means a pull in six months deploys a system nobody tested" \
       "$unpinned"
-elif grep -E '^\s+image: .*:latest$' <<<"$CONFIG" | grep -qv "${STACK:-open-enu-go}-"; then
+elif grep -qv "${STACK:-open-enu-go}-" < <(grep -E '^\s+image: .*:latest$' <<<"$CONFIG"); then
   bad "a third-party image is pinned to :latest" "pin a version"
 else
   log_ok "every third-party image is pinned"

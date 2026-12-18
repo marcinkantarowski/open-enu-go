@@ -108,8 +108,8 @@ health() {
   # public endpoint - there is no healthcheck to --wait on from the outside.
   log_step "Health - https://api.$DOMAIN/health/deep"
   for _ in $(seq 1 60); do
-    if curl -fsS --max-time 5 --resolve "api.$DOMAIN:443:127.0.0.1" -H "X-Health-Token: $HEALTH_TOKEN" "https://api.$DOMAIN/health/deep" 2>/dev/null \
-       | grep -q '"status":"ok"'; then
+    if grep -q '"status":"ok"' \
+       < <(curl -fsS --max-time 5 --resolve "api.$DOMAIN:443:127.0.0.1" -H "X-Health-Token: $HEALTH_TOKEN" "https://api.$DOMAIN/health/deep" 2>/dev/null); then
       log_ok "deep health check green"
       return 0
     fi
@@ -213,7 +213,7 @@ case "$STAGE" in
     # Inside the stack, not through the edge: staging answers only to the
     # allowlist, and this server's own address is not on it. The dev image is
     # alpine, so wget is there; the token is the container's own HEALTH_TOKEN.
-    if "${COMPOSE[@]}" exec -T api sh -c 'wget -qO- -T 10 --header "X-Health-Token: $HEALTH_TOKEN" http://127.0.0.1:8080/health/deep' 2>/dev/null | grep -q '"status":"ok"'; then
+    if grep -q '"status":"ok"' < <("${COMPOSE[@]}" exec -T api sh -c 'wget -qO- -T 10 --header "X-Health-Token: $HEALTH_TOKEN" http://127.0.0.1:8080/health/deep' 2>/dev/null); then
       log_ok "staging is running $AT - edit, and it reloads"
       exit 0
     fi

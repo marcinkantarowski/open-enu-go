@@ -33,7 +33,7 @@ needs_cert=1
 if [ -f "$CERT" ] && [ -f "$KEY" ]; then
   # Regenerate when the domain changed (e.g. after `make init`), otherwise the
   # old certificate silently fails to match and every host shows a warning.
-  if openssl x509 -in "$CERT" -noout -text 2>/dev/null | grep -qF "DNS:*.$DOMAIN"; then
+  if grep -qF "DNS:*.$DOMAIN" < <(openssl x509 -in "$CERT" -noout -text 2>/dev/null); then
     needs_cert=0
     exp="$(openssl x509 -in "$CERT" -noout -enddate | cut -d= -f2)"
     log_skip "certificate already covers *.$DOMAIN (expires $exp)"

@@ -419,7 +419,7 @@ log_step "Waiting for https://api.$DOMAIN/health/deep from here"
 HEALTH_TOKEN="$(REMOTE "sed -n 's/^HEALTH_TOKEN=//p' $APP_DIR/.env 2>/dev/null | head -1" 2>/dev/null || true)"
 healthy=0
 for _ in $(seq 1 40); do
-  if curl -fsS --max-time 5 -H "X-Health-Token: $HEALTH_TOKEN" "https://api.$DOMAIN/health/deep" 2>/dev/null | grep -q '"status":"ok"'; then
+  if grep -q '"status":"ok"' < <(curl -fsS --max-time 5 -H "X-Health-Token: $HEALTH_TOKEN" "https://api.$DOMAIN/health/deep" 2>/dev/null); then
     healthy=1; break
   fi
   sleep 5

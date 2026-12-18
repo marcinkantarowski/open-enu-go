@@ -98,9 +98,8 @@ FINGERPRINT="$(printf '%s\n' "$PUBKEY" | ssh-keygen -lf - 2>/dev/null | awk '{pr
 
 registered=0
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-  if gh api "repos/$REPO/keys" --jq '.[].key' 2>/dev/null \
-     | while read -r k; do printf '%s\n' "$k" | ssh-keygen -lf - 2>/dev/null | awk '{print $2}'; done \
-     | grep -qF "$FINGERPRINT"; then
+  if grep -qF "$FINGERPRINT" < <(gh api "repos/$REPO/keys" --jq '.[].key' 2>/dev/null \
+     | while read -r k; do printf '%s\n' "$k" | ssh-keygen -lf - 2>/dev/null | awk '{print $2}'; done); then
     log_skip "already registered on $REPO - not duplicated"
     registered=1
   elif gh api "repos/$REPO/keys" -f title="$TITLE" -f key="$PUBKEY" -F read_only=$READ_ONLY >/dev/null 2>&1; then

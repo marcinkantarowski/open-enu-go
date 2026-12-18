@@ -59,7 +59,7 @@ fails_when() {
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 rsync -a --exclude .git --exclude node_modules --exclude '.nuxt' --exclude '.output' "$ROOT/" "$WORK/" 2>/dev/null \
-  || { cp -r "$ROOT/." "$WORK/"; rm -rf "$WORK/.git"; }
+  || { cp -R "$ROOT/." "$WORK/"; rm -rf "$WORK/.git"; }
 cd "$WORK" || exit 1
 INIT="$WORK/scripts/dev/init.sh"
 
@@ -646,7 +646,7 @@ echo "${@: -1}" >> "$CI_STAGES_RUN"
 [ "${@: -1}" != "${CI_RED:-}" ]
 FAKE
 chmod +x "$FAKE_MAKE"
-mkdir -p "$CI_REPO/scripts"; cp -r "$WORK/scripts/dev" "$WORK/scripts/lib" "$CI_REPO/scripts/"
+mkdir -p "$CI_REPO/scripts"; cp -R "$WORK/scripts/dev" "$WORK/scripts/lib" "$CI_REPO/scripts/"
 ci_git() { git -C "$CI_REPO" -c user.name=selftest -c user.email=selftest@example.test "$@"; }
 ci_git init --quiet; ci_git add -A; ci_git commit --quiet -m one
 ci_run() { MAKE="$FAKE_MAKE" "$CI_REPO/scripts/dev/ci.sh" >/dev/null 2>&1; }

@@ -20,7 +20,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 . "$HERE/../lib/log.sh"
 
-IMAGE="koalaman/shellcheck:stable"
+# Pinned. `stable` moves on its own: 0.12.0 arrived with two new warnings and
+# failed every pull request at once, on scripts none of them had touched. A
+# new version is adopted by changing this line and fixing what it finds, in
+# one change.
+IMAGE="koalaman/shellcheck:v0.12.0"
 
 log_step "ShellCheck"
 

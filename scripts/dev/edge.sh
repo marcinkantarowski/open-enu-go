@@ -70,8 +70,8 @@ edge_lost_docker() {
   local since
   since="$(docker inspect -f '{{.State.StartedAt}}' "$EDGE" 2>/dev/null)" || return 1
   # Through the proxy the same loss reads as the proxy failing upstream.
-  docker logs --since "$since" --tail 20 "$EDGE" 2>&1 \
-    | grep -qE 'Cannot connect to the Docker daemon|Error response from daemon: .*(502|503)|socket-proxy:2375: connect'
+  grep -qE 'Cannot connect to the Docker daemon|Error response from daemon: .*(502|503)|socket-proxy:2375: connect' \
+    < <(docker logs --since "$since" --tail 20 "$EDGE" 2>&1)
 }
 
 # Quiet when it works, and Docker's own words when it does not. Discarding the
@@ -87,7 +87,7 @@ edge_compose_up() {
 edge_state() { docker inspect -f '{{.State.Status}}' "$EDGE" 2>/dev/null; }
 proxy_state() { docker inspect -f '{{.State.Status}}' "$PROXY" 2>/dev/null; }
 edge_health() { docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$EDGE" 2>/dev/null; }
-on_network() { docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' "$EDGE" 2>/dev/null | tr ' ' '\n' | grep -qxF "$NET"; }
+on_network() { grep -qxF "$NET" < <(docker inspect -f '{{range $n, $_ := .NetworkSettings.Networks}}{{$n}} {{end}}' "$EDGE" 2>/dev/null | tr ' ' '\n'); }
 
 # write_atomically <path> - stdin to <path> via a temp file, so Traefik's
 # watcher never reads half a file.
