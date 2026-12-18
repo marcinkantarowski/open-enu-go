@@ -158,7 +158,7 @@ test('an operator can switch the archive flag on, and the job then reports progr
   await expect(user.getByTestId('job-progress')).toBeHidden()
 
   // The operator turns it on for this workspace only.
-  const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.local'
+  const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.localhost'
   await signInAsOperator(operator, managerUrl, OPERATOR.email, OPERATOR.password)
   await operator.getByRole('link', { name: PRIMARY_TENANT.name }).first().click()
 

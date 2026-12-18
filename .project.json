@@ -3,7 +3,7 @@
   "initialized": false,
   "slug": "open-enu-go",
   "name": "OpenEnuGo",
-  "domain": "open-enu-go.local",
+  "domain": "open-enu-go.localhost",
   "db": "open_enu_go",
   "go_module": "github.com/open-enu/app"
 }

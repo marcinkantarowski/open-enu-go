@@ -6,7 +6,7 @@ import { signIn, signInAsOperator } from '../fixtures/session'
  * An operator's session has no refresh and ends with its token, so a console
  * left open goes to the login instead of showing pages it can no longer read.
  */
-const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.local'
+const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.localhost'
 
 test('the console goes to the login when the token runs out', async ({ browser }) => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })

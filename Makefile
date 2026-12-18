@@ -21,7 +21,7 @@ REMOTE := $(ROOT)/scripts/remote
 export
 
 PROJECT_SLUG ?= open-enu-go
-DOMAIN       ?= open-enu-go.local
+DOMAIN       ?= open-enu-go.localhost
 
 # Go is native, never containerised: the inner loop has to be fast enough to be
 # run after every edit. scripts/lib/go.sh finds a tarball install that is not

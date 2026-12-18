@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 //  API base, whether it renders on the server.
 // =============================================================================
 
-const domain = process.env.NUXT_PUBLIC_DOMAIN || 'open-enu-go.local'
+const domain = process.env.NUXT_PUBLIC_DOMAIN || 'open-enu-go.localhost'
 
 // Resolved against THIS file rather than the consuming app's directory.
 // A layer's relative paths are resolved from the app that extends it, so a bare

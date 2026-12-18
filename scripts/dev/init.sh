@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  make init NAME=myproject [DOMAIN=myproject.local] [GO_MODULE=github.com/me/myproject]
+#  make init NAME=myproject [DOMAIN=myproject.localhost] [GO_MODULE=github.com/me/myproject]
 #            [PLATFORM_SOURCE=<url> PLATFORM_REF=<commit>]   (a copy, not a clone)
 # =============================================================================
 #  Turns the boilerplate into a named project: the manifest, the application's
@@ -82,7 +82,7 @@ fi
 
 # ── target identity ─────────────────────────────────────────────────────────
 NEW_NAME="$(echo "$NEW_SLUG" | awk -F'-' '{for(i=1;i<=NF;i++) printf toupper(substr($i,1,1)) substr($i,2); print ""}')"
-NEW_DOMAIN="${DOMAIN:-${NEW_SLUG}.local}"
+NEW_DOMAIN="${DOMAIN:-${NEW_SLUG}.localhost}"
 NEW_DB="${NEW_SLUG//-/_}"
 NEW_MODULE="${GO_MODULE:-github.com/${NEW_SLUG}/app}"
 

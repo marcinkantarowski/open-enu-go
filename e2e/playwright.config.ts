@@ -13,8 +13,8 @@ import { defineConfig, devices } from '@playwright/test'
  * it needs the whole stack up, and a 60-second pre-commit gate cannot ask for
  * that (.ai/platform/docs/testing.md).
  */
-const appUrl = process.env.E2E_APP_URL ?? 'https://app.open-enu-go.local'
-const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.local'
+const appUrl = process.env.E2E_APP_URL ?? 'https://app.open-enu-go.localhost'
+const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.localhost'
 
 // The suite reads English, whatever DEFAULT_LOCALE a project sets: every test
 // starts as someone who chose English in both apps. tests/locale.spec.ts clears

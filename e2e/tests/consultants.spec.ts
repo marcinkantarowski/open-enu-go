@@ -6,7 +6,7 @@ import { signInAsOperator } from '../fixtures/session'
  * Who serves whom, as an operator sees it (ADR-0028): the operators, a
  * consultant assigned on a client's page, shown in the lists, and removed.
  */
-const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.local'
+const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.localhost'
 
 /** The last mail to an address, read from mailpit beside the stack. */
 async function mailTo(request: APIRequestContext, to: string): Promise<{ Subject: string, Text: string }> {

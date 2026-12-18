@@ -11,7 +11,7 @@ import { signInAsOperator } from '../fixtures/session'
  * the person being impersonated - or anyone looking over a shoulder - can see
  * that it is happening.
  */
-const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.local'
+const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.localhost'
 
 test('an operator can view a workspace as one of its members, and the banner says so', async ({ browser }) => {
   const context = await browser.newContext({ ignoreHTTPSErrors: true })

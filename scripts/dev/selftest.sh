@@ -449,7 +449,11 @@ log_step "make platform-update - a project follows the platform it was made from
 # ones in a temporary directory; nothing is committed anywhere else.
 UPD="$(mktemp -d)"
 trap 'rm -rf "$WORK" "$UPD"; [ "$(cat "$ROOT/.project.json")" = "$real_manifest" ] || { log_fail "selftest modified the REAL .project.json - a script ran from \$ROOT instead of the copy" "git checkout -- .project.json backend/go.mod Makefile"; exit 1; }' EXIT
-GT=(git -c user.name=selftest -c user.email=selftest@localhost -c commit.gpgsign=false -c init.defaultBranch=main)
+# No automatic maintenance in these throwaway repositories: git 2.54 repacks
+# loose objects in the background right after a commit, and a local clone
+# started at that moment fails with "failed to copy file to .../objects/..".
+GT=(git -c user.name=selftest -c user.email=selftest@localhost -c commit.gpgsign=false -c init.defaultBranch=main
+    -c gc.auto=0 -c maintenance.auto=false)
 jget() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$1" "$2"; }
 
 mkdir "$UPD/platform"
@@ -462,7 +466,7 @@ tar --exclude=.git --exclude=node_modules --exclude=.nuxt --exclude=.output --ex
 # no base to start from. So the copy is renamed back first, with its own init
 # (to the platform's slug, domain and Go module path), and its manifest reset
 # to the platform's. On the platform itself both steps change nothing.
-PLATFORM_SLUG=open-enu-go PLATFORM_DOMAIN=open-enu-go.local PLATFORM_MODULE=github.com/open-enu/app
+PLATFORM_SLUG=open-enu-go PLATFORM_DOMAIN=open-enu-go.localhost PLATFORM_MODULE=github.com/open-enu/app
 if grep -q '"initialized"[[:space:]]*:[[:space:]]*true' "$UPD/platform/.project.json"; then
   log_info "this checkout is an initialised project ($(jget "$UPD/platform/.project.json" slug)) - its throwaway platform is renamed back to $PLATFORM_SLUG"
   NAME="$PLATFORM_SLUG" DOMAIN="$PLATFORM_DOMAIN" GO_MODULE="$PLATFORM_MODULE" \

@@ -9,6 +9,11 @@
 #
 #  Both edits are a single marker-delimited block, so re-running replaces it
 #  rather than appending a second copy.
+#
+#  The local domain is *.localhost, which browsers, curl and the macOS resolver
+#  send to 127.0.0.1 on their own - on macOS this step changes nothing that is
+#  needed. It stays for Linux without systemd-resolved (glibc does not resolve
+#  *.localhost) and for the Windows hosts file under WSL2.
 # =============================================================================
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

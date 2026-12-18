@@ -73,7 +73,7 @@ export default defineNuxtConfig({
       // An operator's session is not refreshed (useOperator.ts).
       sessionRefresh: false,
       appName: process.env.NUXT_PUBLIC_APP_NAME || 'manager',
-      domain: process.env.NUXT_PUBLIC_DOMAIN || 'open-enu-go.local',
+      domain: process.env.NUXT_PUBLIC_DOMAIN || 'open-enu-go.localhost',
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '',
       mercureUrl: process.env.NUXT_PUBLIC_MERCURE_URL || '',
       // Where an impersonation handoff is sent. The operator console never

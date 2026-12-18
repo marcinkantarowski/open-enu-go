@@ -30,6 +30,14 @@
 #  out of Docker and back in through the host, where a firewall can drop it.
 #  The failure looks like a TLS or routing bug, which is the worst kind.
 #
+#  The local domain is ${SLUG}.localhost (RFC 6761): browsers, curl and the
+#  macOS resolver send *.localhost to loopback with no hosts entry. Inside a
+#  container that matters for curl only: curl, libcurl and so PHP's curl map
+#  every *.localhost to their own loopback without asking DNS, so they never
+#  see the aliases below. Go (net.Resolver) and Node (dns.lookup, fetch) do ask
+#  Docker's DNS and reach the edge. A service that must call another one with
+#  curl uses the service name (http://api:8080), not the public dev hostname.
+#
 #  See .ai/platform/docs/dev-stack.md and .ai/platform/docs/deployment.md.
 # =============================================================================
 set -uo pipefail
@@ -155,7 +163,7 @@ cmd_up() {
     || die "cannot create $EDGE_HOME" "on a server: sudo mkdir -p $EDGE_HOME && sudo chown \$USER $EDGE_HOME"
 
   # Two modes on one Docker host would mean a server edge serving mkcert
-  # certificates, or a laptop requesting Let's Encrypt ones for .local names.
+  # certificates, or a laptop requesting Let's Encrypt ones for .localhost names.
   local marker="$EDGE_HOME/mode"
   if [ -f "$marker" ] && [ "$(cat "$marker")" != "$MODE" ]; then
     die "the edge at $EDGE_HOME runs in $(cat "$marker") mode, and this stack needs $MODE" \
