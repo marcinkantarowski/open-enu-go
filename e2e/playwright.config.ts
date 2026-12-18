@@ -16,6 +16,18 @@ import { defineConfig, devices } from '@playwright/test'
 const appUrl = process.env.E2E_APP_URL ?? 'https://app.open-enu-go.localhost'
 const managerUrl = process.env.E2E_MANAGER_URL ?? 'https://manager.open-enu-go.localhost'
 
+// Chromium, like curl, sends every *.localhost to its own loopback without
+// asking DNS. In the e2e container that loopback is the runner itself, not the
+// edge, so every page would be "connection refused". E2E_EDGE_HOST (set by
+// docker/compose.dev.yml) names the edge container, and the browser is told to
+// resolve the stack's hosts to it. Run outside Docker the variable is unset and
+// *.localhost reaches the edge through the host's own loopback, as intended.
+const devDomain = new URL(appUrl).hostname.replace(/^app\./, '')
+const edgeHost = process.env.E2E_EDGE_HOST
+const launchOptions = edgeHost && devDomain.endsWith('.localhost')
+  ? { args: [`--host-resolver-rules=MAP *.${devDomain} ${edgeHost}, MAP ${devDomain} ${edgeHost}`] }
+  : undefined
+
 // The suite reads English, whatever DEFAULT_LOCALE a project sets: every test
 // starts as someone who chose English in both apps. tests/locale.spec.ts clears
 // it to see what someone who never chose gets.
@@ -56,6 +68,8 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
 
     storageState: { cookies: [choseEnglish(appUrl), choseEnglish(managerUrl)], origins: [] },
+
+    launchOptions,
 
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

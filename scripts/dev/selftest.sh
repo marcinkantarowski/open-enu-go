@@ -449,11 +449,12 @@ log_step "make platform-update - a project follows the platform it was made from
 # ones in a temporary directory; nothing is committed anywhere else.
 UPD="$(mktemp -d)"
 trap 'rm -rf "$WORK" "$UPD"; [ "$(cat "$ROOT/.project.json")" = "$real_manifest" ] || { log_fail "selftest modified the REAL .project.json - a script ran from \$ROOT instead of the copy" "git checkout -- .project.json backend/go.mod Makefile"; exit 1; }' EXIT
-# No automatic maintenance in these throwaway repositories: git 2.54 repacks
-# loose objects in the background right after a commit, and a local clone
-# started at that moment fails with "failed to copy file to .../objects/..".
-GT=(git -c user.name=selftest -c user.email=selftest@localhost -c commit.gpgsign=false -c init.defaultBranch=main
-    -c gc.auto=0 -c maintenance.auto=false)
+# No automatic gc in these throwaway repositories, for this script and every git
+# it starts (make platform-update included): a commit of a few thousand loose
+# objects starts `gc --auto` in the background, which packs and deletes them
+# while the next `git clone` is still copying - "unable to read tree".
+export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=gc.auto GIT_CONFIG_VALUE_0=0 GIT_CONFIG_KEY_1=maintenance.auto GIT_CONFIG_VALUE_1=false
+GT=(git -c user.name=selftest -c user.email=selftest@localhost -c commit.gpgsign=false -c init.defaultBranch=main)
 jget() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], ""))' "$1" "$2"; }
 
 mkdir "$UPD/platform"

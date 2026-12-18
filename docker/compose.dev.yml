@@ -389,6 +389,7 @@ services:
       E2E_MANAGER_URL: https://manager.${DOMAIN}
       E2E_API_BASE: https://api.${DOMAIN}
       E2E_SITE_URL: https://${DOMAIN}
+      E2E_EDGE_HOST: enu-edge
       E2E_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-en}
       E2E_LOCALES: ${LOCALES:-en,pl}
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
