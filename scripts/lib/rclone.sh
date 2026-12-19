@@ -37,3 +37,44 @@ rclone_env() {
 # backup_expires_itself -> 0 when the bucket's lifecycle rule is the retention.
 # Deleting there as well would only hide the copies the rule still keeps.
 backup_expires_itself() { case "${BACKUP_REMOTE:-}" in backup:*) return 0 ;; *) return 1 ;; esac; }
+
+# ── the version on the server ───────────────────────────────────────────────
+#  Ubuntu's rclone (1.60.1 on 26.04) sends `x-amz-acl: private` with every
+#  upload and cannot be told not to. A backup user that may not touch ACLs is
+#  then refused with 403. Newer ones send the header only when asked, so the
+#  server gets the official release, checksummed here. To move to a newer one:
+#  the version and both sums from its SHA256SUMS, nothing else.
+RCLONE_VERSION=1.76.1
+RCLONE_SHA256_AMD64=4518e2fe43af85d241153f03e85e0fc16f52d89c07425fc500cfa23b8b59d108
+RCLONE_SHA256_ARM64=9265560cfed1f2aad3f1db645cc807df1d635e7d0db276343f1f5d3dd94b9163
+
+# rclone_sends_no_acl "<output of rclone version>" -> 0 for 1.62 or newer
+rclone_sends_no_acl() {
+  local v major minor
+  v="$(sed -n '1s/^rclone v//p' <<<"$1")"
+  major="${v%%.*}"; minor="${v#*.}"; minor="${minor%%.*}"
+  case "$major$minor" in *[!0-9]*|"") return 1 ;; esac
+  [ "$major" -gt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -ge 62 ]; }
+}
+
+# rclone_install_script -> a script for the SERVER that puts the pinned rclone in
+# /usr/local/bin, ahead of the distribution's. Only the binary is taken from the
+# package: installing it would fight apt over /usr/bin/rclone.
+rclone_install_script() {
+  cat <<EOF
+set -e
+SUDO=\$([ \$(id -u) -eq 0 ] && echo '' || echo sudo)
+case \$(uname -m) in
+  x86_64)        ARCH=amd64; SUM=$RCLONE_SHA256_AMD64 ;;
+  aarch64|arm64) ARCH=arm64; SUM=$RCLONE_SHA256_ARM64 ;;
+  *) echo "no pinned rclone for \$(uname -m)" >&2; exit 1 ;;
+esac
+TMP=\$(mktemp -d)
+trap 'rm -rf "\$TMP"' EXIT
+curl -fsSL --max-time 300 -o "\$TMP/rclone.deb" \\
+  "https://github.com/rclone/rclone/releases/download/v$RCLONE_VERSION/rclone-v$RCLONE_VERSION-linux-\$ARCH.deb"
+echo "\$SUM  \$TMP/rclone.deb" | sha256sum -c --quiet
+dpkg-deb -x "\$TMP/rclone.deb" "\$TMP/x"
+\$SUDO install -m 0755 "\$TMP/x/usr/bin/rclone" /usr/local/bin/
+EOF
+}

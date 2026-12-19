@@ -131,7 +131,7 @@ elif ! command -v age >/dev/null 2>&1; then
   log_warn "age is not installed - keeping the dump in the clear, on this disk only"
 elif age_key_is_pq "$BACKUP_AGE_PUBKEY" && ! age_pq_capable "$(age --version 2>/dev/null)"; then
   log_fail "BACKUP_AGE_PUBKEY is post-quantum (age1pq1...) and this server's age $(age --version 2>/dev/null) cannot encrypt to it" \
-    "install age $AGE_VERSION: make server-age HOST=... (scripts/lib/age.sh)" || true
+    "install age $AGE_VERSION: make server-tools HOST=... (scripts/lib/age.sh)" || true
 else
   CAN_ENCRYPT=1
 fi

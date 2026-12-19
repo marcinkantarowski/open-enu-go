@@ -18,7 +18,7 @@ executed.
 - `remote/` - `preflight.sh` (read-only), `dns-check.sh`, `dns-emit.sh`, `deploy-key.sh`,
   `provision.sh`, `install-units.sh`, `release.sh` (ships the one static binary's image),
   `deploy.sh`, `promote.sh`, `stack.sh`, `urls.sh`, `backup.sh`, `backup-verify.sh`,
-  `restore.sh`, `rclone.sh` (rclone with the remote `.env` defines), `server-age.sh` (the
-  pinned age).
+  `restore.sh`, `rclone.sh` (rclone with the remote `.env` defines), `server-tools.sh` (the
+  pinned age and rclone).
 
 Scaffolding is `module.sh`; the inventory is `openenu inventory` behind `make inventory`.

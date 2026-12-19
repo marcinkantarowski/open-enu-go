@@ -107,21 +107,8 @@ fi
 # keeps the dump on the same disk and says so in a log nobody reads - so they are
 # installed here, not left for somebody to remember. Separate from Docker: a
 # server image with Docker already on it has neither.
-if REMOTE "command -v rclone >/dev/null 2>&1"; then
-  log_skip "rclone already installed"
-else
-  REMOTE "set -e
-    SUDO=\$([ \$(id -u) -eq 0 ] && echo '' || echo sudo)
-    export DEBIAN_FRONTEND=noninteractive
-    \$SUDO apt-get update -qq
-    \$SUDO apt-get install -y -qq rclone
-  " || die "installing rclone failed" \
-         "it needs root on the server, like Docker: run once as root@, or give $DEPLOY_USER passwordless sudo"
-  log_ok "rclone installed"
-fi
-# age from its release, not apt: the distribution's is too old to encrypt to a
-# post-quantum key (scripts/lib/age.sh).
-"$HERE/server-age.sh" "$HOST" || exit 1
+# From their releases, not apt: the distribution's are too old (server-tools.sh).
+"$HERE/server-tools.sh" "$HOST" || exit 1
 
 # ── 2. the deploy user is in the docker group ───────────────────────────────
 # deploy-user.sh (step 0a) added it; on a box where Docker came later, or a

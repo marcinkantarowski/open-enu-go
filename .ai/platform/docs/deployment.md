@@ -260,9 +260,10 @@ attacker holding the server can decrypt protects against disk failure and nothin
 | 3 | the dump is good, on **this disk only** - the copy off the box failed or was refused | proceeds, warned |
 | 4 | the dump is good, the storage volume could not be archived | proceeds, warned |
 
-**Setting it up.** `buildprod` installs `rclone` and a pinned `age` (`scripts/lib/age.sh`; the
-distribution's is too old for a post-quantum key) on the server; on one that already runs,
-`make server-age HOST=…` does the second alone. The rest is three things only you can provide:
+**Setting it up.** `buildprod` installs a pinned `age` and `rclone` on the server
+(`scripts/lib/age.sh`, `scripts/lib/rclone.sh`): the distribution's are too old for a
+post-quantum key and for a bucket whose user may not touch ACLs. On a server that already runs,
+`make server-tools HOST=…` does it alone. The rest is three things only you can provide:
 
 1. A key pair, made on your machine: `age-keygen -o ~/.config/age/<project>.txt`. With
    age 1.3 or newer that is a post-quantum key. The public half (`age1pq1...`) goes in `.env` on the server as `BACKUP_AGE_PUBKEY`.
@@ -283,7 +284,7 @@ user**: `ssh deploy@… rclone config`) and wins over `BACKUP_S3_*` when set. Th
 seven days of nightly dumps, storage archives and secrets bundles; pre-deploy, pre-restore and
 manual runs are not pruned. Local copies are kept two days either way.
 
-**Moving to the bucket from another remote:** `make server-age`, then in the server's `.env`
+**Moving to the bucket from another remote:** `make server-tools`, then in the server's `.env`
 fill `BACKUP_S3_*`, put the new key in `BACKUP_AGE_PUBKEY` and empty `BACKUP_REMOTE`; then
 `make backup` and `make backup-verify`. Keep the old private key as long as the old copies.
 
