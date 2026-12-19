@@ -18,7 +18,7 @@
 #  Nothing here touches the live database. The scratch container is removed on
 #  the way out, including on failure.
 #
-#  Usage: backup-verify.sh HOST
+#  Usage: [FROM=offsite] backup-verify.sh HOST
 # =============================================================================
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,6 +27,13 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 
 HOST="${1:-}"
 [ -n "$HOST" ] || die "usage: backup-verify.sh HOST" "example: make backup-verify HOST=deploy@203.0.113.42"
+
+# FROM=offsite reads the second copy (OFFSITE_S3_*) instead of the first.
+case "${FROM:-}" in
+  ""|backup) WHERE=backup ;;
+  offsite)   WHERE=offsite ;;
+  *)         die "FROM is backup (default) or offsite, got: $FROM" ;;
+esac
 
 . "$HERE/../lib/stage.sh"
 SLUG="$(project_slug "$ROOT")"
@@ -43,11 +50,12 @@ trap cleanup EXIT
 
 REMOTE() { ssh -o BatchMode=yes "$HOST" "$@"; }
 
-log_step "Verifying the latest off-box backup"
+log_step "Verifying the latest off-box backup ($WHERE)"
 
 # ── 1. the latest remote object ─────────────────────────────────────────────
 RC="bash $APP_DIR/scripts/remote/rclone.sh"
-BACKUP_REMOTE="$(REMOTE "$RC --backup-remote" 2>/dev/null || true)"
+BACKUP_REMOTE="$(REMOTE "$RC --$WHERE-remote" 2>/dev/null || true)"
+[ -n "$BACKUP_REMOTE" ] || [ "$WHERE" = backup ] || die "OFFSITE_S3_* is not set on $HOST - there is no second copy to verify"
 [ -n "$BACKUP_REMOTE" ] || die "neither BACKUP_S3_* nor BACKUP_REMOTE is set on $HOST" \
   "there is no off-box backup to verify - set it and let one nightly run complete"
 

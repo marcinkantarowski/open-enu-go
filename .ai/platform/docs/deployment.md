@@ -257,7 +257,7 @@ attacker holding the server can decrypt protects against disk failure and nothin
 | 0 | complete: dumped, archived, off the box (or no destination set, warned) | proceeds |
 | 1 | could not start (no `.env`, a malformed stamp or label) | refuses |
 | 2 | **no dump**: postgres down, `pg_dump` failed, empty dump | refuses |
-| 3 | the dump is good, on **this disk only** - the copy off the box failed or was refused | proceeds, warned |
+| 3 | the dump is good and on this disk, but a copy off the box failed or was refused - to the first place, the second, or both | proceeds, warned |
 | 4 | the dump is good, the storage volume could not be archived | proceeds, warned |
 
 **Setting it up.** `buildprod` installs a pinned `age` and `rclone` on the server
@@ -283,6 +283,13 @@ Any other rclone remote works as `BACKUP_REMOTE=<remote>:<path>` (set up as the 
 user**: `ssh deploy@… rclone config`) and wins over `BACKUP_S3_*` when set. There the run keeps
 seven days of nightly dumps, storage archives and secrets bundles; pre-deploy, pre-restore and
 manual runs are not pruned. Local copies are kept two days either way.
+
+**A second copy, with another provider.** `OFFSITE_S3_*` in `.env` (a bucket set up like the
+first: versioning, Object Lock, a lifecycle rule on `nightly/`, a user limited to it) sends
+every run there as well. The two are independent: one being down does not stop the copy to the
+other, but the run still fails and says which place was missed. `FROM=offsite` makes
+`backup-verify` and `restore` read the second copy; verify it from time to time, or it is only
+believed to work.
 
 **Moving to the bucket from another remote:** `make server-tools`, then in the server's `.env`
 fill `BACKUP_S3_*`, put the new key in `BACKUP_AGE_PUBKEY` and empty `BACKUP_REMOTE`; then

@@ -29,6 +29,13 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 HOST="${1:-}"; WHICH="${2:-}"
 [ -n "$HOST" ] || die "usage: restore.sh HOST [BACKUP_FILE]"
 
+# FROM=offsite reads the second copy (OFFSITE_S3_*) instead of the first.
+case "${FROM:-}" in
+  ""|backup) WHERE=backup ;;
+  offsite)   WHERE=offsite ;;
+  *)         die "FROM is backup (default) or offsite, got: $FROM" ;;
+esac
+
 . "$HERE/../lib/stage.sh"
 SLUG="$(project_slug "$ROOT")"
 # Production's. Staging has no backups: its data is disposable by design.
@@ -44,7 +51,8 @@ REMOTE_BASH() { ssh -o BatchMode=yes "$HOST" bash -s -- "$@"; }
 DB_NAME="$(REMOTE "grep '^DB_NAME=' $APP_DIR/.env | cut -d= -f2-")"
 [ -n "$DB_NAME" ] || die "could not read DB_NAME from $HOST:$APP_DIR/.env"
 RC="bash $APP_DIR/scripts/remote/rclone.sh"
-BACKUP_REMOTE="$(REMOTE "$RC --backup-remote" || true)"
+BACKUP_REMOTE="$(REMOTE "$RC --$WHERE-remote" || true)"
+[ -n "$BACKUP_REMOTE" ] || [ "$WHERE" = backup ] || die "OFFSITE_S3_* is not set on $HOST - there is no second copy to restore from"
 
 if [ -z "$WHICH" ]; then
   [ -n "$BACKUP_REMOTE" ] || die "neither BACKUP_S3_* nor BACKUP_REMOTE is set, and no file given"
@@ -88,7 +96,7 @@ log_step "Backing up the current state first"
 REMOTE "cd $APP_DIR && bash scripts/remote/backup.sh pre-restore" >/dev/null 2>&1
 case $? in
   0)   log_ok "safety backup taken" ;;
-  3)   log_warn "safety backup is on the server only - the copy off the box failed" ;;
+  3)   log_warn "safety backup is on the server, but a copy off the box failed" ;;
   4)   log_warn "safety backup has the database but not the uploads" ;;
   *)   log_warn "could not take a safety backup - continuing, but there is no way back from this" ;;
 esac
@@ -100,12 +108,12 @@ SH
 
 log_step "Restoring"
 # Every command that could read stdin gets /dev/null or a file: stdin is this script.
-REMOTE_BASH "$APP_DIR" "$WHICH" "$DB_NAME" "$STORAGE_WHICH" <<'SH' \
+REMOTE_BASH "$APP_DIR" "$WHICH" "$DB_NAME" "$STORAGE_WHICH" "$WHERE" <<'SH' \
   || die "the restore failed - the application is still stopped" \
          "the safety backup is in $APP_DIR/backups (*-pre-restore*)" \
          "start it again as it is: ssh $HOST 'cd $APP_DIR && bash scripts/remote/stack.sh up'"
 set -euo pipefail
-APP_DIR="$1"; WHICH="$2"; DB_NAME="$3"; STORAGE_WHICH="$4"
+APP_DIR="$1"; WHICH="$2"; DB_NAME="$3"; STORAGE_WHICH="$4"; WHERE="$5"
 cd "$APP_DIR"
 . scripts/lib/compose.sh
 compose_init "$APP_DIR"
@@ -119,7 +127,7 @@ fetch() {
   if [ -f "backups/$1" ]; then
     cp "backups/$1" "$work/"
   else
-    local remote; remote="$(bash scripts/remote/rclone.sh --backup-remote </dev/null)"
+    local remote; remote="$(bash scripts/remote/rclone.sh "--$WHERE-remote" </dev/null)"
     bash scripts/remote/rclone.sh copy "$remote/$1" "$work/" --quiet </dev/null
   fi
   [ -s "$work/$1" ] || { echo "could not fetch $1" >&2; exit 1; }

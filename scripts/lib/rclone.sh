@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # =============================================================================
-#  The backup's rclone remote, defined from .env - no `rclone config` needed.
+#  The backup's rclone remotes, defined from .env - no `rclone config` needed.
 # =============================================================================
 #  rclone reads a remote from RCLONE_CONFIG_<NAME>_* variables as readily as
 #  from its config file. Building it from .env keeps the keys in one place -
@@ -8,11 +8,13 @@
 #  the key used tonight, with nothing else to remember.
 #
 #    backup:   BACKUP_S3_*      BACKUP_REMOTE defaults to backup:<bucket>/nightly
+#    offsite:  OFFSITE_S3_*     OFFSITE_REMOTE is offsite:<bucket>/nightly - the
+#              second copy, with another provider; optional
 #
 #  A BACKUP_REMOTE that is set wins, so BACKUP_S3_* can sit in .env before the
 #  switch: emptying BACKUP_REMOTE is what moves the backups to the bucket.
 #
-#  `nightly` is the prefix the bucket's lifecycle rule expires
+#  `nightly` is the prefix each bucket's lifecycle rule expires
 #  (.ai/platform/docs/deployment.md, Backups). Every run goes there, pre-deploy
 #  ones included: an object outside the prefix would stay for ever.
 #
@@ -20,6 +22,19 @@
 # =============================================================================
 
 rclone_env() {
+  OFFSITE_REMOTE=""
+  if [ -n "${OFFSITE_S3_ENDPOINT:-}" ] && [ -n "${OFFSITE_S3_BUCKET:-}" ]; then
+    local provider=Other
+    case "$OFFSITE_S3_ENDPOINT" in *.amazonaws.com|*.amazonaws.com/) provider=AWS ;; esac
+    export RCLONE_CONFIG_OFFSITE_TYPE=s3 RCLONE_CONFIG_OFFSITE_PROVIDER="$provider" \
+      RCLONE_CONFIG_OFFSITE_ENDPOINT="$OFFSITE_S3_ENDPOINT" \
+      RCLONE_CONFIG_OFFSITE_REGION="${OFFSITE_S3_REGION:-}" \
+      RCLONE_CONFIG_OFFSITE_ACCESS_KEY_ID="${OFFSITE_S3_ACCESS_KEY:-}" \
+      RCLONE_CONFIG_OFFSITE_SECRET_ACCESS_KEY="${OFFSITE_S3_SECRET_KEY:-}" \
+      RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true
+    OFFSITE_REMOTE="offsite:${OFFSITE_S3_BUCKET}/nightly"
+  fi
+  export OFFSITE_REMOTE
   [ -n "${BACKUP_S3_ENDPOINT:-}" ] || return 0
   # NO_CHECK_BUCKET: the backup user may not create buckets, and rclone would
   # otherwise try to before the first upload.

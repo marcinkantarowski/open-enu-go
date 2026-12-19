@@ -596,8 +596,9 @@ esac
 STUB
 # age --encrypt -r KEY -o OUT IN: the stub copies, which is all the script can see.
 printf '#!/usr/bin/env bash\n[ "$1" != --version ] || { echo "${STUB_AGE_VERSION:-v1.4.0}"; exit 0; }\nwhile [ $# -gt 1 ]; do [ "$1" = -o ] && out="$2"; shift; done\ncp "$1" "$out"\n' > "$BK/bin/age"
-# rclone: every call on a line, with the type of the remote .env defines.
-printf '#!/usr/bin/env bash\necho "${RCLONE_CONFIG_BACKUP_TYPE:-none} $*" >> "$STUB_RCLONE_LOG"\n' > "$BK/bin/rclone"
+# rclone: every call on a line, with the type of the remote .env defines; a call
+# naming STUB_RCLONE_FAIL fails.
+printf '#!/usr/bin/env bash\necho "${RCLONE_CONFIG_BACKUP_TYPE:-none} $*" >> "$STUB_RCLONE_LOG"\ncase "$*" in *"${STUB_RCLONE_FAIL:-no such place}"*) exit 1 ;; esac\n' > "$BK/bin/rclone"
 chmod +x "$BK/bin/"*
 [ -f "$WORK/.env" ] || "$WORK/scripts/lib/envgen.sh" generate >/dev/null
 cp "$WORK/.env" "$BK/env.held"
@@ -640,6 +641,17 @@ assert_eq "dump, storage and secrets go to the bucket's nightly/, nothing is del
 backup_env "gdrive:old" "age1selftestpublickey"; backup_s3
 assert_eq "a BACKUP_REMOTE that is set still wins over BACKUP_S3_*" "0 3" \
   "$(backup_exit) $(grep -c ' copy .* gdrive:old/ ' "$BK/rclone.log")"
+# OFFSITE_S3_*: the second place, independent of the first in both directions.
+backup_offsite() { sed_inplace_copy -e "s|^OFFSITE_S3_ENDPOINT=.*|OFFSITE_S3_ENDPOINT=https://s3.eu-central-1.amazonaws.com|" -e "s|^OFFSITE_S3_BUCKET=.*|OFFSITE_S3_BUCKET=selftest-offsite|" "$WORK/.env"; }
+went_to() { grep -c " copy .* $1/nightly/ " "$BK/rclone.log"; }
+backup_env "" "age1selftestpublickey"; backup_s3; backup_offsite
+assert_eq "OFFSITE_S3_* set: exit 0, all three files in both places" "0 3 3" \
+  "$(backup_exit) $(went_to backup:selftest-bucket) $(went_to offsite:selftest-offsite)"
+for down in backup:selftest-bucket offsite:selftest-offsite; do
+  backup_env "" "age1selftestpublickey"; backup_s3; backup_offsite
+  assert_eq "$down down: exit 3, the other still gets everything, the message names it" "3 3 3 1" \
+    "$(backup_exit STUB_RCLONE_FAIL="$down") $(went_to backup:selftest-bucket) $(went_to offsite:selftest-offsite) $(grep -c "incomplete in $down/nightly, complete in" "$BK/out")"
+done
 backup_env "" "age1pq1selftestpublickey"; backup_s3
 assert_eq "a post-quantum key and an age too old for it: exit 3" "3" "$(backup_exit STUB_AGE_VERSION=1.2.1)"
 assert_eq "and nothing left the box, no secrets bundle either" "0 0" \

@@ -26,8 +26,9 @@
 #    1  could not start: no .env, a malformed stamp or label
 #    2  NO DUMP: postgres is down, pg_dump failed, or the dump is empty.
 #       Nothing from this run is usable; a deploy must not migrate on it.
-#    3  the dump is good and on THIS disk only: BACKUP_REMOTE is set and the
-#       copy failed or was refused. A rollback can use it; the unit still fails.
+#    3  the dump is good and on THIS disk, but a copy off it failed or was
+#       refused: to BACKUP_REMOTE, to the second place (OFFSITE_S3_*), or both.
+#       The message says which. A rollback can use it; the unit still fails.
 #    4  the dump is good (and off the box when a remote is set) but the
 #       storage volume could not be archived. For a deploy, the same as 3.
 #
@@ -173,25 +174,42 @@ fi
 # ── 5. off the box ──────────────────────────────────────────────────────────
 # A remote that is set and not reached fails the run - exit 3, so the nightly
 # unit shows failed and `buildprod` stops. A warning in a log is not an alarm.
-OFFBOX=ok
-if [ -z "${BACKUP_REMOTE:-}" ]; then
+# Two places when OFFSITE_S3_* is set, each tried whatever the other did: the
+# second copy is for the night the first provider is the one that is down.
+OFFBOX=ok; MISSING="on this disk only"
+PLACES=()
+[ -z "${BACKUP_REMOTE:-}" ] || PLACES+=("$BACKUP_REMOTE")
+[ -z "${OFFSITE_REMOTE:-}" ] || PLACES+=("$OFFSITE_REMOTE")
+if [ "${#PLACES[@]}" -eq 0 ]; then
   # Warned every night, deliberately. A silent local-only backup is the failure
   # mode this whole script exists to avoid.
   log_warn "BACKUP_REMOTE is not set - this backup is on the SAME DISK as the database"
   log_info "set BACKUP_S3_* in .env (or BACKUP_REMOTE to any rclone remote) and re-run"
 elif [ "$ENCRYPTED" -ne 1 ]; then
-  log_fail "refusing to copy an unencrypted backup to $BACKUP_REMOTE" "set BACKUP_AGE_PUBKEY and install age" || true
+  log_fail "refusing to copy an unencrypted backup to ${PLACES[*]}" "set BACKUP_AGE_PUBKEY and install age" || true
   OFFBOX=failed
 elif ! command -v rclone >/dev/null 2>&1; then
   log_fail "rclone is not installed - cannot copy off the box" || true
   OFFBOX=failed
 else
-  for f in "$DUMP" "$STORAGE" "$BUNDLE"; do
-    [ -n "$f" ] && [ -f "$f" ] || continue
-    rclone copy "$f" "$BACKUP_REMOTE/" --quiet \
-      || { log_fail "rclone could not copy $(basename "$f") to $BACKUP_REMOTE" || true; OFFBOX=failed; }
+  REACHED=""; MISSED=""
+  for place in "${PLACES[@]}"; do
+    ok=1
+    for f in "$DUMP" "$STORAGE" "$BUNDLE"; do
+      [ -n "$f" ] && [ -f "$f" ] || continue
+      rclone copy "$f" "$place/" --quiet \
+        || { log_fail "rclone could not copy $(basename "$f") to $place" || true; ok=0; }
+    done
+    if [ "$ok" -eq 1 ]; then
+      log_ok "copied to $place"; REACHED="${REACHED:+$REACHED, }$place"
+    else
+      MISSED="${MISSED:+$MISSED, }$place"
+    fi
   done
-  [ "$OFFBOX" = ok ] && log_ok "copied to $BACKUP_REMOTE"
+  if [ -n "$MISSED" ]; then
+    OFFBOX=failed
+    [ -z "$REACHED" ] || MISSING="missing or incomplete in $MISSED, complete in $REACHED"
+  fi
 
   # ── 6. retention, enforced remotely ───────────────────────────────────────
   # Seven days of nightly dumps, storage archives and the secrets bundles that
@@ -199,7 +217,7 @@ else
   # the bucket grows forever is the usual way this goes wrong. Pre-deploy,
   # pre-restore and manual runs stay. Not in the BACKUP_S3_* bucket: there the
   # lifecycle rule expires every run, and the server deletes nothing.
-  backup_expires_itself || rclone delete "$BACKUP_REMOTE/" --min-age 7d \
+  [ -z "${BACKUP_REMOTE:-}" ] || backup_expires_itself || rclone delete "$BACKUP_REMOTE/" --min-age 7d \
     --include "*-nightly.dump*" --include "*-nightly-storage.tar*" --include "*-secrets.tar*" \
     --quiet 2>/dev/null || true
 fi
@@ -211,7 +229,7 @@ find "$LOCAL_DIR" -type f -mtime +2 -delete 2>/dev/null || true
 # This run's dump, on a line of its own, for a caller that wants the path.
 echo "dump: $DUMP"
 if [ "$OFFBOX" != ok ]; then
-  log_fail "backup incomplete ($LABEL): on this disk only" || true
+  log_fail "backup incomplete ($LABEL): $MISSING" || true
   exit 3
 fi
 if [ "$STORAGE_OK" -ne 1 ]; then

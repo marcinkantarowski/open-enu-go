@@ -172,7 +172,7 @@ case "$STAGE" in
     DUMP_FOUND="$(find "$ROOT/backups" -maxdepth 1 -type f -size +0 -name "${DB_NAME}-${STAMP}-pre-deploy.dump*" 2>/dev/null | head -1)"
     case "$rc" in
       0) ;;
-      3) log_warn "the pre-deploy dump is on this disk only - the copy off the box failed (bash scripts/remote/backup.sh manual says why)" ;;
+      3) log_warn "the pre-deploy dump is on this disk, but a copy off the box failed (bash scripts/remote/backup.sh manual says why)" ;;
       4) log_warn "the pre-deploy dump has no storage archive - the database is covered, the uploads are not (bash scripts/remote/backup.sh manual says why)" ;;
       *) fail "the pre-deploy dump failed (backup.sh exit $rc) - nothing was migrated or restarted" \
               "see why: cd $ROOT && bash scripts/remote/backup.sh manual" ;;
