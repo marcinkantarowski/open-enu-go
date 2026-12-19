@@ -406,3 +406,11 @@ readable after). The exit codes of `backup.sh` are not yet asserted by `make sel
 end to end against a real VPS - `provision`, `deploy-user`, `release` (and `--rollback`), `restore`, `deploy` and `promote` included.
 Their logic is linted and their refusals are tested; the provisioning path itself is
 verified the first time you point it at a server.
+
+## The access log
+
+The edge writes every request to `/opt/enu-edge/logs/access.log` on the server (JSON, without query
+strings - they carry tokens). `make edge`, which every release runs, installs the daily rotation in
+the deploy user's crontab: `docker/edge/rotate-logs.sh`, archives kept for 90 days (`KEEP_DAYS`).
+The log holds visitors' IP addresses, so the privacy policy has to name that period. Read an archive
+with `zcat /opt/enu-edge/logs/access-<date>*.log.gz`. Traefik's own errors stay in `docker logs enu-edge`.

@@ -74,6 +74,8 @@ services:
       - ${EDGE_HOME}/certs:/certs:ro
       # Let's Encrypt state on a server; an empty directory locally.
       - ${EDGE_HOME}/acme:/acme
+      # The access log on a server (rotate-logs.sh rotates it); empty locally.
+      - ${EDGE_HOME}/logs:/var/log/traefik
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 10s

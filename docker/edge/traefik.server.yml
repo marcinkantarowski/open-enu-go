@@ -21,11 +21,20 @@ log:
   level: WARN
 
 accessLog:
-  filters:
-    # Only what somebody would act on. A full access log on a small box is
-    # mostly health checks, and it fills the disk that the database is on.
-    statusCodes: ["400-499", "500-599"]
-    retryAttempts: true
+  # Every request, in ${EDGE_HOME}/logs on the host: after an incident the ones
+  # that matter are those that succeeded. A file and not stdout, because
+  # `docker logs` is lost with the container on every edge upgrade. Traefik
+  # never rotates it; rotate-logs.sh does, so it cannot fill the disk that the
+  # database is on.
+  format: json
+  filePath: /var/log/traefik/access.log
+  bufferingSize: 100
+  fields:
+    # The query carries secrets - reset and invitation tokens - and the
+    # archives are kept for 90 days.
+    # Only `drop` works here: 3.7.23 accepts `redact` and logs the values.
+    queryParameters:
+      defaultMode: drop
 
 # No dashboard. It is an unauthenticated map of every route and service, and in
 # production there is no host to put it behind that is not also reachable.
