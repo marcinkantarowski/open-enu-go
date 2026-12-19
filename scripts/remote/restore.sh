@@ -43,11 +43,12 @@ REMOTE_BASH() { ssh -o BatchMode=yes "$HOST" bash -s -- "$@"; }
 
 DB_NAME="$(REMOTE "grep '^DB_NAME=' $APP_DIR/.env | cut -d= -f2-")"
 [ -n "$DB_NAME" ] || die "could not read DB_NAME from $HOST:$APP_DIR/.env"
-BACKUP_REMOTE="$(REMOTE "grep '^BACKUP_REMOTE=' $APP_DIR/.env | cut -d= -f2-" || true)"
+RC="bash $APP_DIR/scripts/remote/rclone.sh"
+BACKUP_REMOTE="$(REMOTE "$RC --backup-remote" || true)"
 
 if [ -z "$WHICH" ]; then
-  [ -n "$BACKUP_REMOTE" ] || die "no BACKUP_REMOTE set and no file given"
-  WHICH="$(REMOTE "rclone lsf '$BACKUP_REMOTE/' --include '*.dump' --include '*.dump.age' | sort | tail -1")"
+  [ -n "$BACKUP_REMOTE" ] || die "neither BACKUP_S3_* nor BACKUP_REMOTE is set, and no file given"
+  WHICH="$(REMOTE "$RC lsf '$BACKUP_REMOTE/' --include '*.dump' --include '*.dump.age' | sort | tail -1")"
   [ -n "$WHICH" ] || die "no backups found at $BACKUP_REMOTE"
 fi
 case "$WHICH" in
@@ -59,7 +60,7 @@ esac
 # <db>-<stamp>-<label>-storage.tar[.age]. Looked for locally, then remotely.
 STORAGE_WHICH="${WHICH/.dump/-storage.tar}"
 if REMOTE "test -f $APP_DIR/backups/$STORAGE_WHICH" 2>/dev/null \
-   || { [ -n "$BACKUP_REMOTE" ] && [ -n "$(REMOTE "rclone lsf '$BACKUP_REMOTE/' --include '$STORAGE_WHICH'" 2>/dev/null)" ]; }; then
+   || { [ -n "$BACKUP_REMOTE" ] && [ -n "$(REMOTE "$RC lsf '$BACKUP_REMOTE/' --include '$STORAGE_WHICH'" 2>/dev/null)" ]; }; then
   HAS_STORAGE=1
 else
   HAS_STORAGE=0; STORAGE_WHICH=""
@@ -118,7 +119,8 @@ fetch() {
   if [ -f "backups/$1" ]; then
     cp "backups/$1" "$work/"
   else
-    rclone copy "$(env_of BACKUP_REMOTE)/$1" "$work/" --quiet </dev/null
+    local remote; remote="$(bash scripts/remote/rclone.sh --backup-remote </dev/null)"
+    bash scripts/remote/rclone.sh copy "$remote/$1" "$work/" --quiet </dev/null
   fi
   [ -s "$work/$1" ] || { echo "could not fetch $1" >&2; exit 1; }
   case "$1" in

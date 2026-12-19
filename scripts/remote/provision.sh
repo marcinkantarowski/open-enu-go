@@ -107,18 +107,21 @@ fi
 # keeps the dump on the same disk and says so in a log nobody reads - so they are
 # installed here, not left for somebody to remember. Separate from Docker: a
 # server image with Docker already on it has neither.
-if REMOTE "command -v age >/dev/null 2>&1 && command -v rclone >/dev/null 2>&1"; then
-  log_skip "age and rclone already installed"
+if REMOTE "command -v rclone >/dev/null 2>&1"; then
+  log_skip "rclone already installed"
 else
   REMOTE "set -e
     SUDO=\$([ \$(id -u) -eq 0 ] && echo '' || echo sudo)
     export DEBIAN_FRONTEND=noninteractive
     \$SUDO apt-get update -qq
-    \$SUDO apt-get install -y -qq age rclone
-  " || die "installing age and rclone failed" \
-         "they need root on the server, like Docker: run once as root@, or give $DEPLOY_USER passwordless sudo"
-  log_ok "age and rclone installed"
+    \$SUDO apt-get install -y -qq rclone
+  " || die "installing rclone failed" \
+         "it needs root on the server, like Docker: run once as root@, or give $DEPLOY_USER passwordless sudo"
+  log_ok "rclone installed"
 fi
+# age from its release, not apt: the distribution's is too old to encrypt to a
+# post-quantum key (scripts/lib/age.sh).
+"$HERE/server-age.sh" "$HOST" || exit 1
 
 # ── 2. the deploy user is in the docker group ───────────────────────────────
 # deploy-user.sh (step 0a) added it; on a box where Docker came later, or a
@@ -436,7 +439,8 @@ log_ok "deep health check green from outside"
 "$HERE/install-units.sh" "$HOST" "$STACK" "$APP_DIR" "$STAGE" "$DEPLOY_USER" || log_warn "systemd units not installed - the stack will not return after a reboot"
 
 # ── 10. the backup gate - production only ──────────────────────────────────
-BACKUP_REMOTE="$(REMOTE "grep '^BACKUP_REMOTE=' $APP_DIR/.env 2>/dev/null | cut -d= -f2-" || true)"
+RC="bash $APP_DIR/scripts/remote/rclone.sh"
+BACKUP_REMOTE="$(REMOTE "$RC --backup-remote" 2>/dev/null || true)"
 AGE_PUB="$(REMOTE "grep '^BACKUP_AGE_PUBKEY=' $APP_DIR/.env 2>/dev/null | cut -d= -f2-" || true)"
 
 echo
@@ -448,10 +452,10 @@ if [ -z "$BACKUP_REMOTE" ]; then
     # The stack is up. The command is not done - and saying "done" here is how a
     # production system runs for a year with backups nobody configured.
     echo
-    log_fail "BACKUP_REMOTE is not set - this is a production server with no off-box backup" \
+    log_fail "neither BACKUP_S3_* nor BACKUP_REMOTE is set - this is a production server with no off-box backup" \
       "the stack IS running; this command is refusing to call that finished" \
       "set it on the server and re-run:" \
-      "  ssh $HOST 'cd $APP_DIR && nano .env'   # BACKUP_REMOTE=s3:bucket/path" \
+      "  ssh $HOST 'cd $APP_DIR && nano .env'   # BACKUP_S3_* (or BACKUP_REMOTE=remote:path)" \
       "  make buildprod HOST=$HOST DOMAIN=$DOMAIN REPO=$REPO" \
       "a pg_dump on the same disk as the database is a hope, not a backup"
     exit 1
@@ -463,7 +467,7 @@ elif [ "$STAGE" = production ]; then
   # taken now and looked for where it is supposed to be.
   if [ -z "$AGE_PUB" ]; then
     log_fail "BACKUP_AGE_PUBKEY is not set - the dump would leave this server unencrypted" \
-      "generate the pair on YOUR machine:  age-keygen -o ~/.config/age/<project>.txt" \
+      "generate the pair on YOUR machine:  age-keygen -o ~/.config/age/<project>.txt  (age >= 1.3: post-quantum)" \
       "put the public half (age1...) in .env on the server; the private half never goes there"
     exit 1
   fi
@@ -471,13 +475,13 @@ elif [ "$STAGE" = production ]; then
   if ! REMOTE "cd $APP_DIR && bash scripts/remote/backup.sh manual" >/dev/null 2>&1; then
     log_fail "the backup did not reach $BACKUP_REMOTE" \
       "see why:  ssh $HOST 'cd $APP_DIR && bash scripts/remote/backup.sh manual'" \
-      "the rclone remote belongs to the deploy user:  ssh $HOST rclone config"
+      "the keys are BACKUP_S3_* in .env (or an rclone remote of the deploy user)"
     exit 1
   fi
-  FOUND="$(REMOTE "rclone lsf '$BACKUP_REMOTE/' --include '*-manual.dump.age' 2>/dev/null | wc -l" || echo 0)"
+  FOUND="$(REMOTE "$RC lsf '$BACKUP_REMOTE/' --include '*-manual.dump.age' 2>/dev/null | wc -l" || echo 0)"
   if [ "${FOUND:-0}" -eq 0 ]; then
     log_fail "the backup reported success but nothing is listed at $BACKUP_REMOTE" \
-      "look by hand:  ssh $HOST \"rclone lsf '$BACKUP_REMOTE/'\""
+      "look by hand:  ssh $HOST \"$RC lsf '$BACKUP_REMOTE/'\""
     exit 1
   fi
   log_ok "an encrypted backup is at $BACKUP_REMOTE"

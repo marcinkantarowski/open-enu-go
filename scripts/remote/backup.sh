@@ -40,11 +40,13 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 . "$HERE/../lib/log.sh"; . "$HERE/../lib/compose.sh"
+. "$HERE/../lib/rclone.sh"; . "$HERE/../lib/age.sh"
 
 cd "$ROOT" || die "cannot enter $ROOT"
 [ -f .env ] || die "$ROOT/.env is missing"
 set -a; . ./.env; set +a
 [ -n "${DB_NAME:-}" ] && [ -n "${DB_USER:-}" ] && [ -n "${STACK:-}" ] || die "DB_NAME, DB_USER and STACK must be set in $ROOT/.env"
+rclone_env
 
 compose_init "$ROOT"
 STAMP="${BACKUP_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -127,6 +129,9 @@ if [ -z "${BACKUP_AGE_PUBKEY:-}" ]; then
   log_warn "BACKUP_AGE_PUBKEY is not set - keeping the dump in the clear, on this disk only"
 elif ! command -v age >/dev/null 2>&1; then
   log_warn "age is not installed - keeping the dump in the clear, on this disk only"
+elif age_key_is_pq "$BACKUP_AGE_PUBKEY" && ! age_pq_capable "$(age --version 2>/dev/null)"; then
+  log_fail "BACKUP_AGE_PUBKEY is post-quantum (age1pq1...) and this server's age $(age --version 2>/dev/null) cannot encrypt to it" \
+    "install age $AGE_VERSION: make server-age HOST=... (scripts/lib/age.sh)" || true
 else
   CAN_ENCRYPT=1
 fi
@@ -173,7 +178,7 @@ if [ -z "${BACKUP_REMOTE:-}" ]; then
   # Warned every night, deliberately. A silent local-only backup is the failure
   # mode this whole script exists to avoid.
   log_warn "BACKUP_REMOTE is not set - this backup is on the SAME DISK as the database"
-  log_info "set BACKUP_REMOTE in .env (e.g. s3:my-bucket/${DB_NAME}) and re-run"
+  log_info "set BACKUP_S3_* in .env (or BACKUP_REMOTE to any rclone remote) and re-run"
 elif [ "$ENCRYPTED" -ne 1 ]; then
   log_fail "refusing to copy an unencrypted backup to $BACKUP_REMOTE" "set BACKUP_AGE_PUBKEY and install age" || true
   OFFBOX=failed
@@ -192,8 +197,9 @@ else
   # Seven days of nightly dumps, storage archives and the secrets bundles that
   # go with every run. Applied where the backups live: pruning locally while
   # the bucket grows forever is the usual way this goes wrong. Pre-deploy,
-  # pre-restore and manual runs stay.
-  rclone delete "$BACKUP_REMOTE/" --min-age 7d \
+  # pre-restore and manual runs stay. Not in the BACKUP_S3_* bucket: there the
+  # lifecycle rule expires every run, and the server deletes nothing.
+  backup_expires_itself || rclone delete "$BACKUP_REMOTE/" --min-age 7d \
     --include "*-nightly.dump*" --include "*-nightly-storage.tar*" --include "*-secrets.tar*" \
     --quiet 2>/dev/null || true
 fi

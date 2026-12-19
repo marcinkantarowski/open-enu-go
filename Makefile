@@ -234,6 +234,10 @@ promote-gate: arch test typecheck ## The gate `make promote` runs on staging bef
 backup: ## Take a production backup on the server now: make backup HOST=deploy@ip
 	@ssh "$(HOST)" "cd /opt/$(PROJECT_SLUG)-prod && bash scripts/remote/backup.sh manual"
 
+.PHONY: server-age
+server-age: ## The pinned age on a server, for a post-quantum backup key: make server-age HOST=deploy@ip
+	@$(REMOTE)/server-age.sh "$(HOST)"
+
 .PHONY: backup-verify
 backup-verify: ## Restore the latest OFF-BOX backup into a scratch database and validate it
 	@$(REMOTE)/backup-verify.sh "$(HOST)"

@@ -196,7 +196,7 @@ longer read and can be deleted). `prod-check` refuses one secret for both.
 | Overwrite a secret | `.env` is created once and read forever after. Regenerating `APP_SECRET` invalidates every session; regenerating `APP_ENCRYPTION_KEY` makes every encrypted column unreadable, permanently |
 | Expose staging to everyone | It is the dev stack: Mailpit shows every mail sent and Vite serves source files. `edge.sh` refuses to register it with an empty `STAGING_ALLOW_FROM`, and `prod-check` fails if a staging router lacks the allowlist or the stack publishes a port |
 | Overwrite work on staging | `deploystaging`, `promote` and a re-run `buildstaging` all refuse to touch uncommitted or unpushed changes in the staging checkout |
-| Call `buildprod` finished without an off-box backup | The stack comes up, then the command exits non-zero naming what is missing. With `BACKUP_REMOTE` and `BACKUP_AGE_PUBKEY` set it takes a real backup and looks for it on the remote - set is not the same as working. A `pg_dump` on the same disk as the database is a hope, not a backup |
+| Call `buildprod` finished without an off-box backup | The stack comes up, then the command exits non-zero naming what is missing. With `BACKUP_S3_*` (or `BACKUP_REMOTE`) and `BACKUP_AGE_PUBKEY` set it takes a real backup and looks for it on the remote - set is not the same as working. A `pg_dump` on the same disk as the database is a hope, not a backup |
 | Migrate without dumping first | Backup, then migrate, in that order, every time. Only a dump taken **by this release** counts: `release.sh` passes its own stamp (`BACKUP_STAMP`) and looks for that file, so an older dump left in `backups/` can never stand in for a failed one. Exit 2 from `backup.sh` (no dump) stops the release; 3 (on this disk only) and 4 (no storage archive) let it continue with a warning |
 | Run production as root | `HOST` must name a deploy user; `build*` creates it from `root@` with sudo and proves the login |
 | Restrict SSH to a list that leaves you out | `SSH_ALLOW_FROM` must contain the address the run comes from, or nothing is changed |
@@ -241,7 +241,7 @@ the same bucket at 03:00). Every run, one stamp, three files:
 | `<db>-<stamp>-<label>-storage.tar.age` | the `storage` volume - attachments, scanned agreements, kept PDFs. There is no S3 backend, so this is the only other copy of every upload. The volume is found by compose's labels on it (`com.docker.compose.project=$STACK`, `volume=storage`), archived read-only with `tar --numeric-owner` in the image the database already runs |
 | `<db>-<stamp>-secrets.tar.age` | `.env`: without `APP_SECRET` every session breaks, without `APP_ENCRYPTION_KEY` every encrypted column is lost |
 
-Each is `age --encrypt`ed and `rclone copy`'d to `BACKUP_REMOTE`. Written under `umask 077`
+Each is `age --encrypt`ed and `rclone copy`'d off the box. Written under `umask 077`
 into a `0700` `backups/`. **The secrets bundle exists only encrypted**: with no
 `BACKUP_AGE_PUBKEY` (or no `age`) it is not written at all, with a warning - a copy of the
 encryption key beside the data it protects is not a backup.
@@ -254,25 +254,38 @@ attacker holding the server can decrypt protects against disk failure and nothin
 
 | Exit | Meaning | A deploy |
 |---|---|---|
-| 0 | complete: dumped, archived, off the box (or no `BACKUP_REMOTE`, warned) | proceeds |
+| 0 | complete: dumped, archived, off the box (or no destination set, warned) | proceeds |
 | 1 | could not start (no `.env`, a malformed stamp or label) | refuses |
 | 2 | **no dump**: postgres down, `pg_dump` failed, empty dump | refuses |
 | 3 | the dump is good, on **this disk only** - the copy off the box failed or was refused | proceeds, warned |
 | 4 | the dump is good, the storage volume could not be archived | proceeds, warned |
 
-**Setting it up.** `buildprod` installs `age` and `rclone` on the server; the rest is three
-things only you can provide:
+**Setting it up.** `buildprod` installs `rclone` and a pinned `age` (`scripts/lib/age.sh`; the
+distribution's is too old for a post-quantum key) on the server; on one that already runs,
+`make server-age HOST=…` does the second alone. The rest is three things only you can provide:
 
-1. A key pair, made on your machine: `age-keygen -o ~/.config/age/<project>.txt`. The
-   public half (`age1...`) goes in `.env` on the server as `BACKUP_AGE_PUBKEY`.
-2. An rclone remote for the **deploy user** (the nightly unit runs as it):
-   `ssh deploy@… rclone config`. Give it the narrowest access the storage offers - the token
-   sits on the server, and whoever takes the server takes the token.
-3. `BACKUP_REMOTE=<remote>:<path>` in `.env`, then `buildprod` again. It takes a backup
-   and fails unless the encrypted dump is listed on the remote.
+1. A key pair, made on your machine: `age-keygen -o ~/.config/age/<project>.txt`. With
+   age 1.3 or newer that is a post-quantum key. The public half (`age1pq1...`) goes in `.env` on the server as `BACKUP_AGE_PUBKEY`.
+2. An S3 bucket with versioning, Object Lock with a default retention, and a lifecycle rule
+   that expires `nightly/`; and a user that can read and write it but not change its rules.
+   The keys sit on the server, and whoever takes the server takes them: the lock is what
+   keeps the old copies out of reach.
+3. `BACKUP_S3_*` in `.env`, then `buildprod` again. It takes a backup and fails unless the
+   encrypted dump is listed there.
 
-Seven days of nightly dumps, storage archives and secrets bundles are kept on the remote;
-pre-deploy, pre-restore and manual runs are not pruned. Local copies are kept two days.
+`scripts/lib/rclone.sh` makes the `backup:` remote from `BACKUP_S3_*`, so there is no `rclone
+config`; by hand it is `bash scripts/remote/rclone.sh lsf backup:<bucket>/nightly/` on the
+server. Every run goes to `nightly/`, pre-deploy ones too, and the lifecycle rule is the
+retention - the script deletes nothing there.
+
+Any other rclone remote works as `BACKUP_REMOTE=<remote>:<path>` (set up as the **deploy
+user**: `ssh deploy@… rclone config`) and wins over `BACKUP_S3_*` when set. There the run keeps
+seven days of nightly dumps, storage archives and secrets bundles; pre-deploy, pre-restore and
+manual runs are not pruned. Local copies are kept two days either way.
+
+**Moving to the bucket from another remote:** `make server-age`, then in the server's `.env`
+fill `BACKUP_S3_*`, put the new key in `BACKUP_AGE_PUBKEY` and empty `BACKUP_REMOTE`; then
+`make backup` and `make backup-verify`. Keep the old private key as long as the old copies.
 
 **When the nightly fails, someone hears.** Every non-zero exit fails `<stack>-backup.service`,
 and `OnFailure=` starts `<stack>-notify@.service` (the stack unit has it too), which runs

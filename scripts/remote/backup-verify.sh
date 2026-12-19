@@ -23,7 +23,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-. "$HERE/../lib/log.sh"
+. "$HERE/../lib/log.sh"; . "$HERE/../lib/age.sh"
 
 HOST="${1:-}"
 [ -n "$HOST" ] || die "usage: backup-verify.sh HOST" "example: make backup-verify HOST=deploy@203.0.113.42"
@@ -46,11 +46,12 @@ REMOTE() { ssh -o BatchMode=yes "$HOST" "$@"; }
 log_step "Verifying the latest off-box backup"
 
 # ── 1. the latest remote object ─────────────────────────────────────────────
-BACKUP_REMOTE="$(REMOTE "grep '^BACKUP_REMOTE=' $APP_DIR/.env 2>/dev/null | cut -d= -f2-" || true)"
-[ -n "$BACKUP_REMOTE" ] || die "BACKUP_REMOTE is not set on $HOST" \
+RC="bash $APP_DIR/scripts/remote/rclone.sh"
+BACKUP_REMOTE="$(REMOTE "$RC --backup-remote" 2>/dev/null || true)"
+[ -n "$BACKUP_REMOTE" ] || die "neither BACKUP_S3_* nor BACKUP_REMOTE is set on $HOST" \
   "there is no off-box backup to verify - set it and let one nightly run complete"
 
-LATEST="$(REMOTE "cd $APP_DIR && rclone lsf '$BACKUP_REMOTE/' --include '*.dump*' 2>/dev/null | sort | tail -1")"
+LATEST="$(REMOTE "$RC lsf '$BACKUP_REMOTE/' --include '*.dump*' 2>/dev/null | sort | tail -1")"
 [ -n "$LATEST" ] || die "no dump found at $BACKUP_REMOTE" \
   "the nightly timer has not produced one yet: ssh $HOST 'systemctl status ${SLUG}-prod-backup.timer'"
 
@@ -61,14 +62,14 @@ STORAGE_LATEST="${LATEST/.dump/-storage.tar}"
 
 # fetch <remote name> <local file>
 fetch() {
-  REMOTE "cd $APP_DIR && rclone copy '$BACKUP_REMOTE/$1' /tmp/verify-$$/ --quiet" \
+  REMOTE "$RC copy '$BACKUP_REMOTE/$1' /tmp/verify-$$/ --quiet" \
     || die "could not fetch $1 from $BACKUP_REMOTE"
   REMOTE "cat /tmp/verify-$$/$1" > "$2" || die "could not read the fetched $1"
   [ -s "$2" ] || die "the fetched $1 is empty" \
     "a backup job that uploads an empty file looks identical to a working one"
 }
 fetch "$LATEST" "$WORK/dump"
-[ -n "$(REMOTE "rclone lsf '$BACKUP_REMOTE/' --include '$STORAGE_LATEST' 2>/dev/null")" ] \
+[ -n "$(REMOTE "$RC lsf '$BACKUP_REMOTE/' --include '$STORAGE_LATEST' 2>/dev/null")" ] \
   || die "no storage archive ($STORAGE_LATEST) next to $LATEST" \
     "the uploads never left the box with this backup - a backup made before the storage volume was archived, or one whose archive failed (backup.sh exit 4)" \
     "take a fresh one: make backup HOST=$HOST"
@@ -82,6 +83,10 @@ for pair in "$LATEST:dump" "$STORAGE_LATEST:storage"; do
   [ -n "${BACKUP_AGE_KEY_FILE:-}" ] || die "this backup is encrypted and no private key was given" \
     "make backup-verify HOST=$HOST BACKUP_AGE_KEY_FILE=\$HOME/.config/age/${SLUG}.txt   # an argument: the Makefile loads .env, and an empty value there beats the environment" \
     "the private half is deliberately NOT on the server - that is the point of it"
+  if grep -q '^AGE-SECRET-KEY-PQ-' "$BACKUP_AGE_KEY_FILE" 2>/dev/null && ! age_pq_capable "$(age --version 2>/dev/null)"; then
+    die "the key is post-quantum and this machine's age ($(age --version 2>/dev/null || echo none)) cannot read it" \
+      "age 1.3 or newer: brew upgrade age  /  your package manager"
+  fi
   age --decrypt -i "$BACKUP_AGE_KEY_FILE" -o "$file.plain" "$file" \
     || die "decrypting $name failed - wrong key?"
   mv "$file.plain" "$file"
