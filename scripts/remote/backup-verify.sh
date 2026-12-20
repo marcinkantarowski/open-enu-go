@@ -116,7 +116,7 @@ fi
 log_step "Restoring into a scratch container"
 docker run -d --name "$SCRATCH" \
   -e POSTGRES_PASSWORD=verify -e POSTGRES_USER=verify -e POSTGRES_DB=verify \
-  pgvector/pgvector:pg18 >/dev/null || die "could not start the scratch database"
+  pgvector/pgvector:pg18-bookworm >/dev/null || die "could not start the scratch database"
 
 for _ in $(seq 1 30); do
   docker exec "$SCRATCH" pg_isready -U verify >/dev/null 2>&1 && break

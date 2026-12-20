@@ -361,6 +361,8 @@ if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; 
     "sed_inplace_copy 's|^  postgres:|  postgres:\n    ports: [\"5432:5432\"]|' '$WORK/docker/compose.prod.yml'"
   prodcase "prod-check catches an unpinned image" \
     "sed_inplace_copy -E 's|image: redis:[^[:space:]]+|image: redis:latest|' '$WORK/docker/compose.prod.yml'"
+  prodcase "prod-check catches a Postgres tag that does not name its Debian" \
+    "sed_inplace_copy -E 's|image: pgvector/pgvector:pg([0-9]+)-[a-z]+|image: pgvector/pgvector:pg\\1|' '$WORK/docker/compose.prod.yml'"
   prodcase "prod-check catches a router with no certificate resolver" \
     "awk '!d && /tls.certresolver=letsencrypt/ {d=1; next} {print}' '$WORK/docker/compose.prod.yml' > '$WORK/prod.tmp' && mv '$WORK/prod.tmp' '$WORK/docker/compose.prod.yml'"
   prodcase "prod-check catches a backend container built from the dev target" \
@@ -588,7 +590,7 @@ case " $* " in
   *" exec -T postgres pg_dump "*)    if [ -n "${STUB_DUMP_FAIL:-}" ]; then printf 'partial'; exit 1; fi; printf 'PGDMP-stub-dump' ;;
   *" ps -q postgres "*)              echo stub-postgres-id ;;
   " volume ls "*)                    echo stub_storage ;;
-  " inspect "*)                      echo pgvector/pgvector:pg18 ;;
+  " inspect "*)                      echo pgvector/pgvector:pg18-bookworm ;;
   " run "*)                          [ -z "${STUB_TAR_FAIL:-}" ] || exit 1
                                      d="$(mktemp -d)"; echo upload > "$d/file.pdf"; tar -C "$d" -cf - .; rm -rf "$d" ;;
   *)                                 exit 0 ;;
