@@ -20,7 +20,7 @@ urls          the table
 
 | Service | Image | Role |
 |---|---|---|
-| `postgres` | `pgvector/pgvector:pg18` | the database; `docker/postgres/init/01-init.sh` creates the application role. Volume `postgres` at `/var/lib/postgresql` (18 keeps its data in `18/docker` beneath it) |
+| `postgres` | `pgvector/pgvector:pg18-bookworm` (the Debian is pinned: another glibc sorts text differently) | the database; `docker/postgres/init/01-init.sh` creates the application role. Volume `postgres` at `/var/lib/postgresql` (18 keeps its data in `18/docker` beneath it) |
 | `redis` | `redis:8.10-alpine` | the tenant-scoped cache |
 | `mercure` | `dunglas/mercure:v1.1` | SSE hub at `api.${DOMAIN}/.well-known/mercure` |
 | `api` | `docker/api/Dockerfile` (dev) | `openenu api` under air - rebuilt on every edit |

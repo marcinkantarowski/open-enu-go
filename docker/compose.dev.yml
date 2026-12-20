@@ -83,7 +83,11 @@ services:
   #  and the image refuses to start beside it.
   # ───────────────────────────────────────────────────────────────────────────
   postgres:
-    image: pgvector/pgvector:pg18
+    # The Debian is part of the tag. A plain pg18 moved from Debian 12 to 13 under
+    # the same name (2026-12-08), and another glibc sorts text differently from
+    # the indexes already on the volume. Bookworm: the databases running today
+    # were made on it; moving to trixie is a dump and restore, not a pull.
+    image: pgvector/pgvector:pg18-bookworm
     container_name: ${STACK:-open-enu-go}-postgres
     restart: unless-stopped
     environment:

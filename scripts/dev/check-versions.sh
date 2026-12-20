@@ -51,10 +51,10 @@ same() {
 
 S='[[:space:]]'
 same "Postgres" \
-  "docker/compose.dev.yml|^$S*image: pgvector/pgvector:pg([0-9]+)$S*$" \
-  "docker/compose.prod.yml|^$S*image: pgvector/pgvector:pg([0-9]+)$S*$" \
+  "docker/compose.dev.yml|^$S*image: pgvector/pgvector:pg([0-9]+)(-[a-z]+)?$S*$" \
+  "docker/compose.prod.yml|^$S*image: pgvector/pgvector:pg([0-9]+)(-[a-z]+)?$S*$" \
   "backend/kernel/testdb/testdb.go|.*\"postgres:([0-9]+)-alpine\".*" \
-  "scripts/remote/backup-verify.sh|^$S*pgvector/pgvector:pg([0-9]+)$S.*"
+  "scripts/remote/backup-verify.sh|^$S*pgvector/pgvector:pg([0-9]+)(-[a-z]+)?$S.*"
 same "Redis" \
   "docker/compose.dev.yml|^$S*image: redis:([^[:space:]]+)$S*$" \
   "docker/compose.prod.yml|^$S*image: redis:([^[:space:]]+)$S*$" \
