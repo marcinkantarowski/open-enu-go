@@ -35,7 +35,7 @@ and impersonates a person through the one designed crossing (ADR-0020).
 | Jobs, outbox | River (Postgres-backed) | Jobs inserted in the writing transaction are the outbox (ADR-0015) |
 | Scheduler | `module.Task` on each module, run by `openenu scheduler` | `minute` / `daily` |
 | Realtime | Mercure 1.1 hub | OAuth 2.0 access tokens (`at+jwt`), `__Secure-mercure_access_token` cookie |
-| Cache | Redis 8.10 through `rueidis`, only inside `kernel/cache` | Tenant-prefixed keys, tag invalidation |
+| Cache | Redis 8.12 through `rueidis`, only inside `kernel/cache` | Tenant-prefixed keys, tag invalidation |
 | Rate limits | `httpx.RateLimit`, a token bucket per client address, in memory | On `/api/auth/` and the operator login |
 | Auth | HS256 JWTs with the standard library (`kernel/auth`); `sk_...` API keys by hash | Realms by audience (ADR-0019) |
 | Passwords | argon2id, `golang.org/x/crypto/argon2`, PHC format | ADR-0022 |
