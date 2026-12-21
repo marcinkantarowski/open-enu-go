@@ -157,7 +157,7 @@ func startPostgres(ctx context.Context) (string, error) {
 }
 
 func startRedis(ctx context.Context) (string, error) {
-	c, err := tcredis.Run(ctx, envOr("TESTDB_REDIS_IMAGE", "redis:8.10-alpine"),
+	c, err := tcredis.Run(ctx, envOr("TESTDB_REDIS_IMAGE", "redis:8.12-alpine"),
 		testcontainers.WithReuseByName(containerName("redis")))
 	if err != nil {
 		return "", err
